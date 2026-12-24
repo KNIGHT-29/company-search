@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "data:convert": "node scripts/convert-csv.mjs"
+    "data:convert": "node scripts/convert-csv.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "fuse.js": "^7.5.0",
