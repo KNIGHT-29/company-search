@@ -1,5 +1,7 @@
 import Fuse from 'fuse.js'
+
 import { getCoreName } from './normalize.js'
+import { matchesAllWords } from './similarity.js'
 
 const fuseOptions = {
   includeScore: true,
@@ -31,14 +33,28 @@ export function createFuzzySearch(companyIndex) {
       return []
     }
 
-    const currentMatches = currentNameFuse.search(normalized)
+    const currentMatches = currentNameFuse
+      .search(normalized)
+      .filter(result =>
+        matchesAllWords(
+          normalized,
+          result.item.coreName
+        )
+      )
       .map(result => ({
         company: result.item,
         matchType: 'name-fuzzy',
         score: result.score ?? 1,
       }))
 
-    const formerMatches = formerNameFuse.search(normalized)
+    const formerMatches = formerNameFuse
+      .search(normalized)
+      .filter(result =>
+        matchesAllWords(
+          normalized,
+          result.item.coreOldName
+        )
+      )
       .map(result => ({
         company: result.item,
         matchType: 'old-name-fuzzy',
@@ -56,6 +72,7 @@ export function createFuzzySearch(companyIndex) {
       }
     }
 
-    return [...merged.values()].sort((a, b) => a.score - b.score)
+    return [...merged.values()]
+      .sort((a, b) => a.score - b.score)
   }
 }

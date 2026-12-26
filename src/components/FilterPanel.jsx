@@ -67,7 +67,7 @@ function FilterGroup({
                 className={`rounded-md px-2 py-0.5 text-xs font-medium tabular-nums ${
                   checked
                     ? 'bg-brand-100 text-brand-700'
-                    : 'bg-slate-100 text-slate-500'
+                    : 'bg-slate-100 text-slate-600'
                 }`}
               >
                 {count}

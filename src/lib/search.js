@@ -1,5 +1,6 @@
 import { buildCompanyIndex } from './companyIndex.js'
 import { normalizeName, getCoreName } from './normalize.js'
+import { isQueryTooLong } from './query.js'
 import {
   isCINQuery,
   isNearCINQuery,
@@ -108,9 +109,9 @@ export function createCompanySearch(companies) {
       }))
     }
 
-    if (raw.length > 256) {
-      return []
-    }
+    if (isQueryTooLong(raw)) {
+  return []
+}
 
     if (isCINQuery(raw) || isNearCINQuery(raw)) {
       const matches = searchByCIN(raw, index)
@@ -145,16 +146,16 @@ export function createCompanySearch(companies) {
       }
     }
 
-    for (const result of searchFuzzy(raw)) {
-      const cin = result.company.company_number
+    if (matches.size === 0) {
+  for (const result of searchFuzzy(raw)) {
+    const cin = result.company.company_number
 
-      if (!matches.has(cin)) {
-        matches.set(cin, {
-          ...result,
-          priority: 18,
-        })
-      }
-    }
+    matches.set(cin, {
+      ...result,
+      priority: 18,
+    })
+  }
+}
 
     return [...matches.values()]
       .sort(compareResults)

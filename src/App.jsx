@@ -1,9 +1,21 @@
-import { useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import Footer from './components/Footer.jsx'
 import {
   SortControl,
   Pagination,
 } from './components/ResultsControls.jsx'
-
+import SearchSuggestions from './components/SearchSuggestions.jsx'
+import useKeyboardShortcuts from './hooks/useKeyboardShortcuts.js'
+import {
+  createCompanySuggestions,
+} from './lib/suggestions.js'
+import { isQueryTooLong } from './lib/query.js'
 import {
   sortResults,
   paginateResults,
@@ -20,7 +32,7 @@ import {
 import Header from './components/Header.jsx'
 import SearchHero from './components/SearchHero.jsx'
 import CompanyCard from './components/CompanyCard.jsx'
-import CompanyDrawer from './components/CompanyDrawer.jsx'
+
 import {
   FilterPanel,
   ActiveFilters,
@@ -37,12 +49,15 @@ import {
   applyFilters,
   getFacetCounts,
 } from './lib/filters.js'
-
+const CompanyDrawer = lazy(
+  () => import('./components/CompanyDrawer.jsx')
+)
 const searchCompanies = createCompanySearch(companies)
 const filterOptions = getFilterOptions(companies)
-
+const suggestCompanies = createCompanySuggestions(companies)
 export default function App() {
   const [query, setQuery] = useState('')
+  const queryTooLong = isQueryTooLong(query)
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [selectedCompany, setSelectedCompany] = useState(null)
   const [sortBy, setSortBy] = useState('relevance')
@@ -54,6 +69,13 @@ export default function App() {
     () => searchCompanies(query),
     [query]
   )
+  const suggestions = useMemo(
+  () =>
+    searchResults.length === 0
+      ? suggestCompanies(query)
+      : [],
+  [query, searchResults]
+)
 
   const results = useMemo(
     () => applyFilters(searchResults, filters),
@@ -133,11 +155,25 @@ function focusSearch() {
     input.focus({ preventScroll: true })
   }
 }
+useKeyboardShortcuts({
+  query,
+  onQueryChange: handleQueryChange,
+  onFocusSearch: focusSearch,
+})
   return (
-    <div className="min-h-screen bg-canvas">
-      <Header onSearch={focusSearch} />
+  <div className="min-h-screen bg-canvas">
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand-600 focus:px-4 focus:py-3 focus:text-white"
+    >
+      Skip to main content
+    </a>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <Header onSearch={focusSearch} />
+
+      <main id="main-content"
+  tabIndex={-1}
+  className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <SearchHero
   query={query}
   onQueryChange={handleQueryChange}
@@ -147,7 +183,9 @@ function focusSearch() {
 
           {/* Desktop filters */}
 
-          <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
+          <aside 
+          aria-label="Company filters"
+          className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-soft">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -260,16 +298,29 @@ function focusSearch() {
                 </div>
 
                 <h3 className="mt-4 text-lg font-semibold text-slate-900">
-                  {hiddenByFilters
-                    ? 'No companies match these filters'
-                    : 'No companies found'}
-                </h3>
+  {queryTooLong
+    ? 'Search query is too long'
+    : hiddenByFilters
+      ? 'No companies match these filters'
+      : 'No companies found'}
+</h3>
 
                 <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-500">
-                  {hiddenByFilters
-                    ? `Your search has ${searchResults.length} matching companies, but your selected filters are hiding them.`
-                    : 'Try a different company name or CIN.'}
-                </p>
+  {queryTooLong
+    ? 'Enter a shorter company name or CIN to continue searching.'
+    : hiddenByFilters
+      ? `Your search has ${searchResults.length} matching companies, but your selected filters are hiding them.`
+      : 'Try a different company name or CIN.'}
+</p>
+                {!hiddenByFilters && suggestions.length > 0 && (
+  <SearchSuggestions
+    suggestions={suggestions}
+    onSelect={value => {
+      handleQueryChange(value)
+      focusSearch()
+    }}
+  />
+)}
 
                 <button
                   type="button"
@@ -323,12 +374,24 @@ function focusSearch() {
           </section>
         </div>
       </main>
+      <Footer />
       {selectedCompany && (
-  <CompanyDrawer
-    key={selectedCompany.company_number}
-    company={selectedCompany}
-    onClose={() => setSelectedCompany(null)}
-  />
+  <Suspense
+    fallback={
+      <div
+        role="status"
+        className="fixed bottom-4 right-4 z-40 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-card"
+      >
+        Opening company details...
+      </div>
+    }
+  >
+    <CompanyDrawer
+      key={selectedCompany.company_number}
+      company={selectedCompany}
+      onClose={() => setSelectedCompany(null)}
+    />
+  </Suspense>
 )}
     </div>
   )

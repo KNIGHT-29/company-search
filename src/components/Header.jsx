@@ -33,6 +33,7 @@ export default function Header({ onSearch }) {
             type="button"
             onClick={onSearch}
             aria-label="Focus company search"
+            aria-keyshortcuts="/"
             className="inline-flex size-11 items-center justify-center gap-2 rounded-xl text-slate-600 transition-colors hover:bg-brand-50 hover:text-brand-700 sm:w-auto sm:px-4"
           >
             <Search size={18} aria-hidden="true" />
